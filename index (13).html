@@ -1,0 +1,1364 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Почта Мелильи — конструктор открытки</title>
+  <!-- Google Fonts: Poiret One (Modernismo/Art Deco), Caveat, Cormorant Garamond, IBM Plex Mono, Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;500;600&family=Poiret+One&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- gif.js for in-browser animated GIF encoding -->
+  <script src="https://cdn.jsdelivr.net/npm/gif.js@0.2.0/dist/gif.js"></script>
+  <style>
+    :root {
+      --bg: #0f131b;
+      --panel: #191f2d;
+      --panel-2: #22293b;
+      --text: #f5f0e6;
+      --muted: #98a2b5;
+      --accent: #e5a44d;
+      --accent-2: #c85a3b;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #232b3e 0%, #0f131b 55%, #090c12 100%);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-deco { font-family: 'Poiret One', sans-serif; }
+    .font-mono-mail { font-family: 'IBM Plex Mono', monospace; }
+
+    /* Mobile-first centered app shell (max-width 480px) */
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 14px 14px 48px;
+    }
+
+    /* 3D Postcard Flip Scene */
+    .card-scene {
+      width: 100%;
+      aspect-ratio: 3 / 2;
+      perspective: 1400px;
+    }
+
+    .card-flipper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.22, 0.8, 0.26, 1);
+      cursor: pointer;
+    }
+
+    .card-flipper.is-back {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      overflow: hidden;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Front Face: Vintage Cream Paper + Embedded SVG Illustration */
+    .card-front {
+      background: #f5ecdc;
+      color: #2b221b;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    .front-svg-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .front-svg-wrap svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Back Face: Cream Paper Postcard Reverse */
+    .card-back {
+      transform: rotateY(180deg);
+      background:
+        radial-gradient(rgba(60, 48, 36, 0.045) 1px, transparent 0) 0 0 / 14px 14px,
+        #f7f1e5;
+      color: #26221e;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      padding: 12px;
+      gap: 10px;
+    }
+
+    .back-left {
+      border-right: 1px dashed rgba(60, 48, 36, 0.35);
+      padding-right: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .back-msg {
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-y: auto;
+      line-height: 1.3;
+      padding-right: 3px;
+    }
+
+    .back-msg::-webkit-scrollbar { width: 3px; }
+    .back-msg::-webkit-scrollbar-thumb { background: rgba(60, 48, 36, 0.25); border-radius: 999px; }
+
+    .back-from {
+      font-size: 11px;
+      opacity: 0.92;
+      border-top: 1px solid rgba(60, 48, 36, 0.22);
+      padding-top: 4px;
+      margin-top: 4px;
+      flex-shrink: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Postmark resized to 58x58px so live date fits cleanly inside the circle */
+    .postmark {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 6px;
+      line-height: 1.1;
+      text-align: center;
+      color: rgba(42, 34, 26, 0.9);
+      border: 1.5px solid rgba(42, 34, 26, 0.78);
+      border-radius: 999px;
+      width: 58px;
+      height: 58px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transform: rotate(-10deg);
+      background: rgba(255, 255, 255, 0.35);
+      flex-shrink: 0;
+    }
+
+    .postmark-date {
+      border-top: 1px solid rgba(42, 34, 26, 0.6);
+      border-bottom: 1px solid rgba(42, 34, 26, 0.6);
+      padding: 1px 1px;
+      margin: 2px 0;
+      font-size: 5.5px;
+      letter-spacing: -0.04em;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* Perforated stamp housing miniature SVG engraving */
+    .stamp {
+      width: 48px;
+      height: 58px;
+      border: 2px dotted #6c5a4a;
+      background: #fffdf7;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.14);
+      flex-shrink: 0;
+    }
+
+    .stamp svg {
+      width: 100%;
+      height: 30px;
+      display: block;
+    }
+
+    .addr-line {
+      border-bottom: 1px solid rgba(60, 48, 36, 0.38);
+      padding-bottom: 2px;
+      font-size: 11px;
+      line-height: 1.2;
+      min-height: 16px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Animated CORREOS mailbox */
+    .postbox-visual {
+      position: relative;
+      height: 168px;
+      margin: 0 auto;
+      width: 212px;
+      overflow: hidden;
+    }
+    .postbox-body {
+      position: absolute;
+      bottom: 0; left: 16px; right: 16px; height: 134px;
+      background: linear-gradient(180deg, #b83a2d, #8c241b);
+      border-radius: 72px 72px 14px 14px;
+      border: 3px solid #e5a44d;
+      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.45);
+    }
+    .postbox-slot {
+      position: absolute;
+      top: 48px; left: 26px; right: 26px; height: 11px;
+      background: #1a100e;
+      border-radius: 999px;
+      border: 1px solid rgba(229, 164, 77, 0.65);
+    }
+    .flying-card {
+      position: absolute;
+      width: 118px; height: 76px;
+      left: 50%; top: 6px;
+      transform: translateX(-50%);
+      background: #f5ecdc;
+      border: 2px solid #e5a44d;
+      border-radius: 8px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+      display: grid;
+      place-content: center;
+      font-family: 'Poiret One', sans-serif;
+      color: #8c241b;
+      font-size: 13px;
+      letter-spacing: 2px;
+      animation: dropCard 1.35s cubic-bezier(0.45, 0, 0.2, 1) forwards;
+      z-index: 2;
+    }
+    .postbox-front-mask {
+      position: absolute;
+      bottom: 0; left: 16px; right: 16px; height: 74px;
+      background: linear-gradient(180deg, #a63024, #8c241b);
+      border-radius: 0 0 14px 14px;
+      border: 3px solid #e5a44d;
+      border-top: none;
+      z-index: 3;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 16px;
+    }
+    @keyframes dropCard {
+      0% { transform: translate(-50%, 0) rotate(-4deg) scale(1); opacity: 1; }
+      50% { transform: translate(-50%, 34px) rotate(2deg) scale(0.88); opacity: 1; }
+      100% { transform: translate(-50%, 96px) rotate(0deg) scale(0.7); opacity: 0; }
+    }
+
+    /* Form Controls */
+    .ctrl-input {
+      width: 100%;
+      background: #121722;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      outline: none;
+    }
+    .ctrl-input:focus { border-color: var(--accent); }
+
+    .chip-btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .chip-btn:hover { border-color: rgba(229, 164, 77, 0.55); }
+    .chip-btn.active {
+      background: rgba(229, 164, 77, 0.2);
+      border-color: var(--accent);
+      color: #ffdfb0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell flex flex-col gap-4">
+    <!-- Header -->
+    <header class="flex items-center justify-between gap-2">
+      <div>
+        <div class="font-deco text-lg tracking-[0.2em] text-[#e5a44d]">MELILLA · CORREOS</div>
+        <p class="text-[11px] text-[#98a2b5] m-0">Почта Мелильи — собери и отправь открытку</p>
+      </div>
+      <button id="flipBtn" type="button" class="chip-btn rounded-full px-3 py-1.5 text-xs">
+        🔄 Перевернуть
+      </button>
+    </header>
+
+    <!-- Card Stage -->
+    <section class="bg-white/[0.03] border border-white/10 rounded-2xl p-3.5 flex flex-col items-center gap-3">
+      <!-- Tabs -->
+      <div class="flex flex-wrap gap-1.5 w-full justify-center" role="tablist">
+        <button class="tab-btn chip-btn active rounded-full px-3 py-1.5" data-tab="front" type="button">1. Вид города</button>
+        <button class="tab-btn chip-btn rounded-full px-3 py-1.5" data-tab="back" type="button">2. Текст и марка</button>
+        <button class="tab-btn chip-btn rounded-full px-3 py-1.5" data-tab="send" type="button">3. Отправка</button>
+      </div>
+
+      <!-- 3D Postcard Flipper -->
+      <div class="card-scene">
+        <div class="card-flipper" id="flipper" title="Нажми, чтобы перевернуть открытку">
+          <!-- FRONT FACE -->
+          <div class="card-face card-front" id="cardFront">
+            <div class="front-svg-wrap" id="frontSvgContainer"></div>
+          </div>
+
+          <!-- BACK FACE -->
+          <div class="card-face card-back" id="cardBack">
+            <div class="back-left">
+              <div class="back-msg" id="previewMsg"></div>
+              <div class="back-from" id="previewFrom"></div>
+            </div>
+            <div class="flex flex-col justify-between min-w-0 min-h-0">
+              <div class="flex justify-end items-start gap-1.5">
+                <div class="postmark" aria-label="Почтовый штемпель">
+                  <span>CORREOS</span>
+                  <span class="postmark-date" id="postmarkDate">-- --- ----</span>
+                  <span>MELILLA</span>
+                </div>
+                <div class="stamp" aria-label="Почтовая марка">
+                  <span class="font-mono-mail text-[5.5px] font-semibold tracking-wider text-[#4a3e33]">ESPAÑA</span>
+                  <div id="stampIllustration" class="w-full flex-1 flex items-center justify-center px-0.5"></div>
+                  <span class="font-mono-mail text-[5px] text-[#5c4e41]">MELILLA</span>
+                </div>
+              </div>
+              <div class="grid gap-1 mb-0.5">
+                <div class="addr-line" id="previewTo">Кому: ...</div>
+                <div class="addr-line" id="previewDest">Куда: E-mail</div>
+                <div class="addr-line" id="previewWhen">Когда: сразу</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-[#98a2b5] m-0 text-center">Нажми на открытку, чтобы повернуть её лицевой или оборотной стороной</p>
+    </section>
+
+    <!-- Controls Panel -->
+    <aside class="bg-[#191f2d] border border-white/10 rounded-2xl p-4 grid gap-4">
+      <!-- PANEL 1: Front -->
+      <div id="panel-front" class="grid gap-3.5">
+        <div>
+          <label class="block text-[10.5px] uppercase tracking-wider text-[#98a2b5] mb-2">Достопримечательность Мелильи</label>
+          <div class="grid grid-cols-2 gap-2" id="landmarkChoices"></div>
+        </div>
+        <div>
+          <label class="block text-[10.5px] uppercase tracking-wider text-[#98a2b5] mb-2">Рамка лицевой стороны</label>
+          <div class="grid grid-cols-2 gap-2" id="frameChoices">
+            <button class="chip-btn" data-frame="none" type="button">Без рамки</button>
+            <button class="chip-btn active" data-frame="classic" type="button">Классическая</button>
+            <button class="chip-btn" data-frame="deco" type="button">Ар-деко</button>
+            <button class="chip-btn" data-frame="airmail" type="button">Авиапочта</button>
+          </div>
+        </div>
+        <div>
+          <label for="frontTitleInput" class="block text-[10.5px] uppercase tracking-wider text-[#98a2b5] mb-1.5">Подпись на лицевой стороне</label>
+          <input type="text" id="frontTitleInput" class="ctrl-input" value="MELILLA" maxlength="22" />
+        </div>
+      </div>
+
+      <!-- PANEL 2: Back -->
+      <div id="panel-back" class="hidden grid gap-3.5">
+        <div>
+          <label for="msgInput" class="block text-[10.5px] uppercase tracking-wider text-[#98a2b5] mb-1.5">Текст открытки</label>
+          <textarea id="msgInput" class="ctrl-input min-h-[90px] resize-y" maxlength="260">Привет из Мелильи! Здесь удивительно сочетаются тёплый ветер, светлый камень и архитектура модерна. Пусть этот год принесёт яркие путешествия!</textarea>
+        </div>
+        <div class="grid grid-cols-[1fr_100px] gap-2">
+          <div>
+            <label for="fromInput" class="block text-[10.5px] uppercase tracking-wider text-[#98a2b5] mb-1.5">От кого</label>
+            <input type="text" id="fromInput" class="ctrl-input" value="Путешественник" maxlength="30" />
+          </div>
+          <div>
+            <label for="cityInput" class="block text-[10.5px] uppercase tracking-wider text-[#98a2b5] mb-1.5">Город</label>
+            <input type="text" id="cityInput" class="ctrl-input" value="Melilla" maxlength="16" />
+          </div>
+        </div>
+        <div>
+          <label for="fontSelect" class="block text-[10.5px] uppercase tracking-wider text-[#98a2b5] mb-1.5">Шрифт и размер</label>
+          <div class="flex items-center gap-2.5">
+            <select id="fontSelect" class="ctrl-input flex-1">
+              <option value="'Caveat', cursive">Рукописный (Caveat)</option>
+              <option value="'Cormorant Garamond', serif">Книжный (Cormorant)</option>
+              <option value="'Poiret One', sans-serif">Модерн (Poiret One)</option>
+              <option value="'IBM Plex Mono', monospace">Печатная машинка</option>
+            </select>
+            <input type="range" id="fontSizeRange" min="11" max="20" value="15" class="w-20 accent-[#e5a44d]" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[10.5px] uppercase tracking-wider text-[#98a2b5] mb-1.5">Цвет чернил</label>
+          <div class="flex gap-2.5" id="inkSwatches">
+            <button class="w-7 h-7 rounded-full border-2 border-white cursor-pointer" data-color="#2b231d" style="background:#2b231d" type="button" aria-label="Коричневый"></button>
+            <button class="w-7 h-7 rounded-full border-2 border-white/25 cursor-pointer" data-color="#1f3b5c" style="background:#1f3b5c" type="button" aria-label="Синий"></button>
+            <button class="w-7 h-7 rounded-full border-2 border-white/25 cursor-pointer" data-color="#7a2622" style="background:#7a2622" type="button" aria-label="Терракотовый"></button>
+            <button class="w-7 h-7 rounded-full border-2 border-white/25 cursor-pointer" data-color="#2a5741" style="background:#2a5741" type="button" aria-label="Изумрудный"></button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[10.5px] uppercase tracking-wider text-[#98a2b5] mb-1.5">Марка</label>
+          <div class="flex flex-wrap gap-2" id="stampChoices">
+            <button class="chip-btn active" data-code="ML" type="button">ML · Город</button>
+            <button class="chip-btn" data-code="1910" type="button">1910 · Модерн</button>
+            <button class="chip-btn" data-code="FARO" type="button">FARO · Маяк</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL 3: Send -->
+      <div id="panel-send" class="hidden grid gap-3.5">
+        <div>
+          <label for="toInput" class="block text-[10.5px] uppercase tracking-wider text-[#98a2b5] mb-1.5">Кому</label>
+          <input type="text" id="toInput" class="ctrl-input" placeholder="Имя получателя" maxlength="36" />
+        </div>
+        <div>
+          <label for="channelSelect" class="block text-[10.5px] uppercase tracking-wider text-[#98a2b5] mb-1.5">Куда</label>
+          <select id="channelSelect" class="ctrl-input">
+            <option value="E-mail">E-mail</option>
+            <option value="Сохранить себе">Сохранить себе</option>
+          </select>
+        </div>
+        <div id="destWrap">
+          <label id="destLabel" for="destInput" class="block text-[10.5px] uppercase tracking-wider text-[#98a2b5] mb-1.5">Адрес e-mail</label>
+          <input type="email" id="destInput" class="ctrl-input" placeholder="friend@example.com" maxlength="64" />
+        </div>
+        <div>
+          <label for="whenSelect" class="block text-[10.5px] uppercase tracking-wider text-[#98a2b5] mb-1.5">Когда доставить</label>
+          <select id="whenSelect" class="ctrl-input">
+            <option value="сразу">Сразу</option>
+            <option value="через 1 час">Через 1 час</option>
+            <option value="завтра">Завтра</option>
+          </select>
+        </div>
+
+        <!-- Export Buttons moved into Step 3 right above Send -->
+        <div class="w-full flex flex-col items-center gap-2 pt-2 border-t border-white/10">
+          <div class="grid grid-cols-2 gap-2 w-full">
+            <button id="downloadGifBtn" type="button" class="py-2.5 px-2 rounded-xl font-semibold text-xs text-[#18120d] bg-gradient-to-br from-[#e5a44d] to-[#c85a3b] hover:brightness-110 transition cursor-pointer shadow-lg">
+              ⬇️ Скачать GIF (переворот)
+            </button>
+            <button id="downloadPngBtn" type="button" class="chip-btn py-2.5 px-2 rounded-xl text-xs font-medium">
+              ⬇️ Скачать PNG (2 стороны)
+            </button>
+          </div>
+          <div id="gifProgressWrap" class="hidden w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+            <div id="gifProgressFill" class="h-full w-0 bg-gradient-to-r from-[#e5a44d] to-[#c85a3b] transition-all duration-150"></div>
+          </div>
+          <div id="exportStatus" class="text-[11px] text-[#98a2b5] min-h-[14px] text-center"></div>
+        </div>
+
+        <button id="sendBtn" type="button" class="w-full py-3 px-4 rounded-xl font-semibold text-sm text-[#18120d] bg-gradient-to-br from-[#e5a44d] to-[#c85a3b] hover:brightness-110 transition cursor-pointer shadow-lg">
+          📮 Опустить в почтовый ящик Мелильи
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Mailbox Drop Animation Modal -->
+  <div id="mailboxOverlay" class="hidden fixed inset-0 bg-[#0a0c12]/85 backdrop-blur-md grid place-items-center p-4 z-50" role="dialog" aria-modal="true">
+    <div class="w-full max-w-sm bg-[#191f2d] border border-white/10 rounded-3xl p-5 text-center grid gap-3.5">
+      <div class="postbox-visual">
+        <div class="postbox-body"><div class="postbox-slot"></div></div>
+        <div class="flying-card" id="flyingCardLabel">MELILLA</div>
+        <div class="postbox-front-mask">
+          <span class="font-deco text-[#ffe8b8] tracking-[0.26em] text-sm">CORREOS</span>
+        </div>
+      </div>
+      <div id="stampConfirm" class="inline-block mx-auto px-3.5 py-1 border-2 border-dashed border-[#e5a44d] rounded-full text-[#e5a44d] font-mono-mail text-[10.5px]">
+        ПРИНЯТО · MELILLA
+      </div>
+      <p id="sendSummary" class="text-xs sm:text-sm text-[#f5f0e6] leading-relaxed m-0"></p>
+      <div class="flex flex-wrap justify-center gap-2">
+        <button id="modalGifBtn" type="button" class="px-3.5 py-2 rounded-xl font-semibold text-xs text-[#18120d] bg-gradient-to-br from-[#e5a44d] to-[#c85a3b] cursor-pointer">
+          ⬇️ Скачать GIF
+        </button>
+        <button id="closeModalBtn" type="button" class="chip-btn px-3.5 py-2 rounded-xl text-xs">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Save / Export Preview Modal -->
+  <div id="exportModal" class="hidden fixed inset-0 bg-[#0a0c12]/88 backdrop-blur-md grid place-items-center p-4 z-50" role="dialog" aria-modal="true">
+    <div class="w-full max-w-sm bg-[#191f2d] border border-white/10 rounded-3xl p-4 text-center grid gap-3">
+      <div id="exportModalTitle" class="text-sm font-semibold text-[#f5f0e6]">Готовая открытка</div>
+      <img id="exportPreviewImg" class="w-full max-h-[55vh] object-contain rounded-xl border border-white/10 bg-[#0f131b]" alt="Готовая открытка Мелильи" />
+      <p class="text-[11px] text-[#98a2b5] m-0">Зажми картинку → Сохранить в фото</p>
+      <div class="flex flex-wrap justify-center gap-2">
+        <button id="exportShareBtn" type="button" class="hidden px-3.5 py-2 rounded-xl font-semibold text-xs text-[#18120d] bg-gradient-to-br from-[#e5a44d] to-[#c85a3b] cursor-pointer">
+          📤 Поделиться
+        </button>
+        <button id="exportModalSaveBtn" type="button" class="chip-btn text-xs">⬇️ Скачать</button>
+        <button id="exportModalCloseBtn" type="button" class="chip-btn text-xs">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const WORKER_URL = 'https://melilla-post.orangeorange88815.workers.dev';
+
+    /**
+     * Returns today's system date formatted for Spanish postmarks (e.g. "28 DIC 2026").
+     */
+    function getLivePostmarkDate() {
+      const d = new Date();
+      const months = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${day} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
+    const POSTMARK_DATE = getLivePostmarkDate();
+    document.getElementById('postmarkDate').textContent = POSTMARK_DATE;
+
+    /**
+     * Miniature illustrated vintage-engraving SVG postage stamps for Melilla.
+     * - "ML": Palacio de la Asamblea dome
+     * - "1910": Melilla la Vieja fortified walls
+     * - "FARO": Faro de Melilla striped lighthouse
+     */
+    function buildStampSvg(code) {
+      if (code === 'FARO') {
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 44">
+          <rect width="60" height="44" fill="#e8e2d2" stroke="#4a3e33" stroke-width="1.2"/>
+          <polygon points="30,14 0,4 0,20" fill="#e5a44d" opacity="0.38"/>
+          <polygon points="30,14 60,4 60,20" fill="#e5a44d" opacity="0.38"/>
+          <rect y="31" width="60" height="13" fill="#2f4858"/>
+          <polygon points="12,33 22,25 38,25 48,33" fill="#8f6e52"/>
+          <polygon points="25,27 27,13 33,13 35,27" fill="#f7f1e5" stroke="#2b221b" stroke-width="0.9"/>
+          <rect x="26" y="19" width="8" height="3.5" fill="#c86b4a"/>
+          <rect x="27" y="8" width="6" height="5" fill="#ffe299" stroke="#2f4858" stroke-width="0.8"/>
+          <path d="M26 8 C26 3 34 3 34 8 Z" fill="#2f4858"/>
+        </svg>`;
+      }
+      if (code === '1910') {
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 44">
+          <rect width="60" height="44" fill="#dfe8ec" stroke="#4a3e33" stroke-width="1.2"/>
+          <rect y="32" width="60" height="12" fill="#2f4858"/>
+          <polygon points="0,33 14,24 46,24 60,33" fill="#9c7a5c"/>
+          <rect x="6" y="16" width="48" height="12" fill="#e5d0b0" stroke="#3d2e22" stroke-width="0.9"/>
+          <rect x="22" y="6" width="16" height="22" fill="#eddac0" stroke="#3d2e22" stroke-width="1"/>
+          <rect x="20" y="4" width="20" height="3" fill="#c86b4a"/>
+          <rect x="28" y="12" width="4" height="7" rx="2" fill="#3a281d"/>
+        </svg>`;
+      }
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 44">
+        <rect width="60" height="44" fill="#efe6d2" stroke="#4a3e33" stroke-width="1.2"/>
+        <rect y="35" width="60" height="9" fill="#cbb38e"/>
+        <rect x="6" y="18" width="48" height="17" fill="#f5ecdc" stroke="#3e3026" stroke-width="0.9"/>
+        <rect x="6" y="16" width="48" height="3" fill="#c86b4a"/>
+        <rect x="21" y="10" width="18" height="25" fill="#f7f1e5" stroke="#3e3026" stroke-width="1"/>
+        <path d="M22 10 C22 2 38 2 38 10 Z" fill="#4a677a" stroke="#2f3e46" stroke-width="0.9"/>
+        <path d="M27 35 V26 A3 3 0 0 1 33 26 V35 Z" fill="#2f4858"/>
+      </svg>`;
+    }
+
+    /**
+     * Four detailed vintage-engraving inline SVG illustrations for Melilla landmarks,
+     * with selectable 4-style outer frame overlay ("none", "classic", "deco", "airmail").
+     */
+    function buildLandmarkSvg(id, bottomTitle, frame = 'classic') {
+      const label = (bottomTitle || 'MELILLA').toUpperCase().replace(/[<>&]/g, '');
+
+      const commonDefs = `
+        <defs>
+          <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#dfe8ec" />
+            <stop offset="65%" stop-color="#f2e6cf" />
+            <stop offset="100%" stop-color="#f5ecdc" />
+          </linearGradient>
+          <linearGradient id="seaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#5a7d91" />
+            <stop offset="100%" stop-color="#2f4858" />
+          </linearGradient>
+        </defs>
+      `;
+
+      const captionBand = `
+        <!-- Bottom cream caption band -->
+        <rect x="24" y="330" width="552" height="46" fill="#f5ecdc" opacity="0.96" />
+        <line x1="24" y1="330" x2="576" y2="330" stroke="#c99646" stroke-width="1.5" />
+        <text x="300" y="361" text-anchor="middle" font-family="Georgia, serif" font-size="24" letter-spacing="8" fill="#6b4423">${label}</text>
+      `;
+
+      let frameBorder = '';
+      if (frame === 'classic') {
+        frameBorder = `
+          <rect x="10" y="10" width="580" height="380" rx="8" fill="none" stroke="#c99646" stroke-width="2.5" />
+          <rect x="16" y="16" width="568" height="368" rx="5" fill="none" stroke="#2f4858" stroke-opacity="0.35" stroke-width="1" />
+          <path d="M16 36 C28 36 36 28 36 16" fill="none" stroke="#c99646" stroke-width="1.5" />
+          <path d="M584 36 C572 36 564 28 564 16" fill="none" stroke="#c99646" stroke-width="1.5" />
+          <path d="M16 364 C28 364 36 372 36 384" fill="none" stroke="#c99646" stroke-width="1.5" />
+          <path d="M584 364 C572 364 564 372 564 384" fill="none" stroke="#c99646" stroke-width="1.5" />
+        `;
+      } else if (frame === 'deco') {
+        frameBorder = `
+          <rect x="10" y="10" width="580" height="380" rx="6" fill="none" stroke="#2f4858" stroke-width="2.5" />
+          <rect x="18" y="18" width="564" height="364" rx="2" fill="none" stroke="#c99646" stroke-width="1.6" />
+          <path d="M10 46 H26 V26 H46 V10" fill="none" stroke="#c99646" stroke-width="2.2" />
+          <path d="M590 46 H574 V26 H554 V10" fill="none" stroke="#c99646" stroke-width="2.2" />
+          <path d="M10 354 H26 V374 H46 V390" fill="none" stroke="#c99646" stroke-width="2.2" />
+          <path d="M590 354 H574 V374 H554 V390" fill="none" stroke="#c99646" stroke-width="2.2" />
+        `;
+      } else if (frame === 'airmail') {
+        frameBorder = `
+          <rect x="8" y="8" width="584" height="384" rx="8" fill="none" stroke="#c86b4a" stroke-width="8" stroke-dasharray="18 18" />
+          <rect x="8" y="8" width="584" height="384" rx="8" fill="none" stroke="#4a677a" stroke-width="8" stroke-dasharray="18 18" stroke-dashoffset="18" />
+          <rect x="16" y="16" width="568" height="368" rx="4" fill="none" stroke="#2f4858" stroke-opacity="0.3" stroke-width="1" />
+        `;
+      }
+
+      const frameOverlay = frameBorder + captionBand;
+
+      let art = '';
+
+      if (id === 'asamblea') {
+        art = `
+          <rect x="24" y="24" width="552" height="306" fill="url(#skyGrad)" />
+          <path d="M80 95 Q110 75 140 95 Q165 82 195 95 Z" fill="#ffffff" opacity="0.55" />
+          <path d="M410 80 Q445 62 475 80 Q505 68 530 82 Z" fill="#ffffff" opacity="0.55" />
+          <rect x="24" y="300" width="552" height="30" fill="#d9c6a5" />
+          <rect x="92" y="185" width="416" height="115" fill="#e8d4b4" stroke="#4a382b" stroke-width="1.6" />
+          <rect x="92" y="175" width="416" height="12" fill="#c86b4a" stroke="#4a382b" stroke-width="1.4" />
+          <rect x="78" y="138" width="56" height="162" fill="#eedcc0" stroke="#4a382b" stroke-width="1.6" />
+          <path d="M78 138 L106 106 L134 138 Z" fill="#4a677a" stroke="#2f3e46" stroke-width="1.5" />
+          <rect x="466" y="138" width="56" height="162" fill="#eedcc0" stroke="#4a382b" stroke-width="1.6" />
+          <path d="M466 138 L494 106 L522 138 Z" fill="#4a677a" stroke="#2f3e46" stroke-width="1.5" />
+          <rect x="246" y="112" width="108" height="188" fill="#f3e5cd" stroke="#4a382b" stroke-width="1.8" />
+          <rect x="238" y="148" width="124" height="10" fill="#c86b4a" stroke="#4a382b" stroke-width="1.3" />
+          <path d="M258 112 C258 64 342 64 342 112 Z" fill="#4a677a" stroke="#2f3e46" stroke-width="1.6" />
+          <rect x="293" y="48" width="14" height="18" fill="#d4a04b" stroke="#4a382b" stroke-width="1.2" />
+          <line x1="300" y1="34" x2="300" y2="48" stroke="#4a382b" stroke-width="1.6" />
+          <circle cx="300" cy="130" r="10" fill="#fffaf0" stroke="#4a382b" stroke-width="1.4" />
+          <line x1="300" y1="130" x2="300" y2="123" stroke="#4a382b" stroke-width="1.2" />
+          <line x1="300" y1="130" x2="305" y2="132" stroke="#4a382b" stroke-width="1.2" />
+          ${[262, 280, 298, 316, 334].map(x => `<rect x="${x}" y="205" width="6" height="68" fill="#f8efe0" stroke="#4a382b" stroke-width="1" />`).join('')}
+          ${[152, 180, 208, 368, 396, 424].map(x => `
+            <path d="M${x} 225 V208 A8 8 0 0 1 ${x+16} 208 V225 Z" fill="#2f4858" stroke="#4a382b" stroke-width="1.2" />
+            <rect x="${x}" y="242" width="16" height="28" fill="#2f4858" stroke="#4a382b" stroke-width="1.2" />
+          `).join('')}
+          <path d="M97 195 V172 A9 9 0 0 1 115 172 V195 Z" fill="#2f4858" stroke="#4a382b" stroke-width="1.2" />
+          <path d="M485 195 V172 A9 9 0 0 1 503 172 V195 Z" fill="#2f4858" stroke="#4a382b" stroke-width="1.2" />
+          <rect x="242" y="274" width="116" height="8" fill="#d9c6a5" stroke="#4a382b" stroke-width="1" />
+          <rect x="228" y="282" width="144" height="8" fill="#d9c6a5" stroke="#4a382b" stroke-width="1" />
+          <rect x="214" y="290" width="172" height="10" fill="#cbb38e" stroke="#4a382b" stroke-width="1" />
+          <path d="M286 274 V246 A14 14 0 0 1 314 246 V274 Z" fill="#3a281d" />
+          <text x="300" y="322" text-anchor="middle" font-family="Georgia, serif" font-size="11" letter-spacing="3" fill="#59402e">PALACIO DE LA ASAMBLEA</text>
+        `;
+      } else if (id === 'cristales') {
+        art = `
+          <rect x="24" y="24" width="552" height="306" fill="url(#skyGrad)" />
+          <circle cx="485" cy="86" r="32" fill="#e5a44d" opacity="0.28" />
+          <rect x="24" y="302" width="552" height="28" fill="#c9b69c" />
+          <polygon points="104,132 270,118 270,302 104,302" fill="#e8d6bc" stroke="#3e3026" stroke-width="1.6" />
+          <polygon points="330,118 496,132 496,302 330,302" fill="#dfd0b6" stroke="#3e3026" stroke-width="1.6" />
+          <rect x="262" y="108" width="76" height="194" fill="#f3e5cd" stroke="#3e3026" stroke-width="1.8" />
+          <rect x="254" y="108" width="92" height="10" fill="#c86b4a" stroke="#3e3026" stroke-width="1.3" />
+          <path d="M264 108 C264 62 336 62 336 108 Z" fill="#4a677a" stroke="#2f3e46" stroke-width="1.6" />
+          <circle cx="300" cy="60" r="6" fill="#d4a04b" stroke="#3e3026" stroke-width="1.2" />
+          <line x1="300" y1="42" x2="300" y2="54" stroke="#3e3026" stroke-width="1.5" />
+          ${[132, 184, 236].map(y => `
+            <rect x="276" y="${y}" width="48" height="36" rx="3" fill="#5a7d91" stroke="#3e3026" stroke-width="1.3" />
+            <line x1="292" y1="${y}" x2="292" y2="${y+36}" stroke="#f3e5cd" stroke-width="1.1" />
+            <line x1="308" y1="${y}" x2="308" y2="${y+36}" stroke="#f3e5cd" stroke-width="1.1" />
+            <line x1="276" y1="${y+18}" x2="324" y2="${y+18}" stroke="#f3e5cd" stroke-width="1.1" />
+          `).join('')}
+          ${[128, 174, 220].map(x => [146, 198, 250].map(y => `
+            <path d="M${x} ${y+32} V${y+10} A12 12 0 0 1 ${x+24} ${y+10} V${y+32} Z" fill="#3b586a" stroke="#3e3026" stroke-width="1.2" />
+            <line x1="${x+12}" y1="${y}" x2="${x+12}" y2="${y+32}" stroke="#e8d6bc" stroke-width="0.9" />
+          `).join('')).join('')}
+          ${[356, 402, 448].map(x => [146, 198, 250].map(y => `
+            <path d="M${x} ${y+32} V${y+10} A12 12 0 0 1 ${x+24} ${y+10} V${y+32} Z" fill="#2f4858" stroke="#3e3026" stroke-width="1.2" />
+            <line x1="${x+12}" y1="${y}" x2="${x+12}" y2="${y+32}" stroke="#dfd0b6" stroke-width="0.9" />
+          `).join('')).join('')}
+          <line x1="78" y1="302" x2="78" y2="258" stroke="#3e3026" stroke-width="2" />
+          <circle cx="78" cy="254" r="5" fill="#e5a44d" stroke="#3e3026" stroke-width="1" />
+          <line x1="522" y1="302" x2="522" y2="258" stroke="#3e3026" stroke-width="2" />
+          <circle cx="522" cy="254" r="5" fill="#e5a44d" stroke="#3e3026" stroke-width="1" />
+          <text x="300" y="322" text-anchor="middle" font-family="Georgia, serif" font-size="11" letter-spacing="3" fill="#4a382b">CASA DE LOS CRISTALES</text>
+        `;
+      } else if (id === 'vieja') {
+        art = `
+          <rect x="24" y="24" width="552" height="306" fill="url(#skyGrad)" />
+          <rect x="24" y="246" width="552" height="84" fill="url(#seaGrad)" />
+          <path d="M24 268 Q70 258 116 268 T208 268 T300 268 T392 268 T484 268 T576 268" fill="none" stroke="#dce8ed" stroke-opacity="0.45" stroke-width="1.5" />
+          <path d="M24 292 Q80 282 136 292 T248 292 T360 292 T472 292 T576 292" fill="none" stroke="#dce8ed" stroke-opacity="0.35" stroke-width="1.5" />
+          <polygon points="24,252 120,214 235,204 375,202 478,224 534,264 24,264" fill="#9c7a5c" stroke="#3d2e22" stroke-width="1.5" />
+          <polygon points="24,252 95,228 190,234 310,224 440,240 534,264 24,264" fill="#7c5d45" opacity="0.65" />
+          <rect x="86" y="148" width="330" height="62" fill="#e5d0b0" stroke="#3d2e22" stroke-width="1.6" />
+          ${[86, 114, 142, 170, 198, 226, 254, 282, 310, 338, 366, 394].map(x => `
+            <rect x="${x}" y="138" width="16" height="10" fill="#e5d0b0" stroke="#3d2e22" stroke-width="1.3" />
+          `).join('')}
+          <rect x="190" y="96" width="58" height="114" fill="#eddac0" stroke="#3d2e22" stroke-width="1.7" />
+          <rect x="184" y="88" width="70" height="10" fill="#c86b4a" stroke="#3d2e22" stroke-width="1.3" />
+          <rect x="212" y="120" width="14" height="24" rx="7" fill="#3a281d" />
+          <rect x="280" y="114" width="68" height="34" fill="#f3e5cd" stroke="#3d2e22" stroke-width="1.4" />
+          <polygon points="274,114 314,94 354,114" fill="#c86b4a" stroke="#3d2e22" stroke-width="1.3" />
+          <polygon points="416,154 468,166 468,224 416,210" fill="#d4bc96" stroke="#3d2e22" stroke-width="1.6" />
+          <rect x="430" y="176" width="10" height="16" rx="4" fill="#3a281d" />
+          <path d="M126 210 V184 A16 16 0 0 1 158 184 V210 Z" fill="#3a281d" />
+          <text x="300" y="322" text-anchor="middle" font-family="Georgia, serif" font-size="11" letter-spacing="3" fill="#f5ecdc">MELILLA LA VIEJA</text>
+        `;
+      } else {
+        art = `
+          <rect x="24" y="24" width="552" height="306" fill="url(#skyGrad)" />
+          <polygon points="300,82 40,42 40,122" fill="#e5a44d" opacity="0.22" />
+          <polygon points="300,82 560,42 560,122" fill="#e5a44d" opacity="0.22" />
+          <rect x="24" y="240" width="552" height="90" fill="url(#seaGrad)" />
+          <path d="M24 264 Q75 254 126 264 T228 264 T330 264 T432 264 T576 264" fill="none" stroke="#dce8ed" stroke-opacity="0.48" stroke-width="1.5" />
+          <path d="M24 290 Q90 280 156 290 T288 290 T420 290 T576 290" fill="none" stroke="#dce8ed" stroke-opacity="0.35" stroke-width="1.5" />
+          <polygon points="150,248 215,198 385,198 465,248" fill="#8f6e52" stroke="#3d2e22" stroke-width="1.5" />
+          <rect x="210" y="182" width="180" height="32" fill="#e5d0b0" stroke="#3d2e22" stroke-width="1.5" />
+          <polygon points="274,182 284,96 316,96 326,182" fill="#f7f1e5" stroke="#3d2e22" stroke-width="1.8" />
+          <polygon points="278,150 280,132 320,132 322,150" fill="#c86b4a" />
+          <polygon points="282,114 284,98 316,98 318,114" fill="#c86b4a" />
+          <rect x="274" y="90" width="52" height="7" fill="#2f4858" stroke="#1e2b33" stroke-width="1.2" />
+          <rect x="285" y="68" width="30" height="22" fill="#ffe299" stroke="#2f4858" stroke-width="1.5" />
+          <line x1="295" y1="68" x2="295" y2="90" stroke="#2f4858" stroke-width="1.1" />
+          <line x1="305" y1="68" x2="305" y2="90" stroke="#2f4858" stroke-width="1.1" />
+          <path d="M282 68 C282 48 318 48 318 68 Z" fill="#2f4858" stroke="#1e2b33" stroke-width="1.4" />
+          <line x1="300" y1="38" x2="300" y2="52" stroke="#2f4858" stroke-width="1.6" />
+          <rect x="293" y="160" width="14" height="22" rx="6" fill="#3a281d" />
+          <text x="300" y="322" text-anchor="middle" font-family="Georgia, serif" font-size="11" letter-spacing="3" fill="#f5ecdc">FARO DE MELILLA</text>
+        `;
+      }
+
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400">${commonDefs}${art}${frameOverlay}</svg>`;
+    }
+
+    const LANDMARKS = [
+      { id: 'asamblea', name: 'Palacio de la Asamblea' },
+      { id: 'cristales', name: 'Casa de los Cristales' },
+      { id: 'vieja', name: 'Melilla la Vieja' },
+      { id: 'faro', name: 'Faro de Melilla' }
+    ];
+
+    const state = {
+      landmarkId: 'asamblea',
+      frame: 'classic',
+      frontTitle: 'MELILLA',
+      msg: document.getElementById('msgInput').value,
+      from: 'Путешественник',
+      city: 'Melilla',
+      font: "'Caveat', cursive",
+      fontSize: 15,
+      ink: '#2b231d',
+      stampCode: 'ML',
+      to: '',
+      channel: 'E-mail',
+      dest: '',
+      when: 'сразу'
+    };
+
+    let lastExport = { url: null, blob: null, filename: 'melilla-postcard.gif' };
+    let workerBlobUrl = null;
+
+    const flipper = document.getElementById('flipper');
+    const previewMsg = document.getElementById('previewMsg');
+
+    /**
+     * Renders the interactive front SVG and back postcard DOM with unified font & ink color.
+     */
+    function renderCard() {
+      document.getElementById('frontSvgContainer').innerHTML = buildLandmarkSvg(state.landmarkId, state.frontTitle, state.frame);
+
+      // Main message
+      previewMsg.textContent = state.msg;
+      previewMsg.style.fontFamily = state.font;
+      previewMsg.style.fontSize = `${state.fontSize}px`;
+      previewMsg.style.color = state.ink;
+
+      // Signature line (unified font + ink)
+      const previewFrom = document.getElementById('previewFrom');
+      previewFrom.textContent = `— ${state.from || 'Без подписи'}, ${state.city || 'Melilla'}`;
+      previewFrom.style.fontFamily = state.font;
+      previewFrom.style.color = state.ink;
+
+      // Miniature SVG stamp illustration
+      document.getElementById('stampIllustration').innerHTML = buildStampSvg(state.stampCode);
+
+      // Address lines (unified font + ink)
+      const previewTo = document.getElementById('previewTo');
+      const previewDest = document.getElementById('previewDest');
+      const previewWhen = document.getElementById('previewWhen');
+      previewTo.textContent = `Кому: ${state.to || '...'}`;
+      previewDest.textContent = `Куда: ${state.channel}${state.dest ? ' · ' + state.dest : ''}`;
+      previewWhen.textContent = `Когда: ${state.when}`;
+      [previewTo, previewDest, previewWhen].forEach(el => {
+        el.style.fontFamily = state.font;
+        el.style.color = state.ink;
+      });
+    }
+
+    // Build landmark selector buttons
+    const landmarkChoices = document.getElementById('landmarkChoices');
+    LANDMARKS.forEach(lm => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip-btn text-left' + (lm.id === state.landmarkId ? ' active' : '');
+      btn.textContent = lm.name;
+      btn.onclick = () => {
+        state.landmarkId = lm.id;
+        landmarkChoices.querySelectorAll('.chip-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderCard();
+      };
+      landmarkChoices.appendChild(btn);
+    });
+
+    // Frame selector buttons
+    document.querySelectorAll('#frameChoices .chip-btn').forEach(btn => {
+      btn.onclick = () => {
+        state.frame = btn.dataset.frame;
+        document.querySelectorAll('#frameChoices .chip-btn').forEach(x => x.classList.remove('active'));
+        btn.classList.add('active');
+        renderCard();
+      };
+    });
+
+    // Flip interactions
+    flipper.addEventListener('click', () => flipper.classList.toggle('is-back'));
+    document.getElementById('flipBtn').onclick = () => flipper.classList.toggle('is-back');
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        document.getElementById('panel-front').classList.toggle('hidden', tab !== 'front');
+        document.getElementById('panel-back').classList.toggle('hidden', tab !== 'back');
+        document.getElementById('panel-send').classList.toggle('hidden', tab !== 'send');
+        flipper.classList.toggle('is-back', tab !== 'front');
+      };
+    });
+
+    // Form inputs
+    document.getElementById('frontTitleInput').oninput = (e) => { state.frontTitle = e.target.value; renderCard(); };
+    document.getElementById('msgInput').oninput = (e) => { state.msg = e.target.value; renderCard(); };
+    document.getElementById('fromInput').oninput = (e) => { state.from = e.target.value; renderCard(); };
+    document.getElementById('cityInput').oninput = (e) => { state.city = e.target.value; renderCard(); };
+    document.getElementById('fontSelect').onchange = (e) => { state.font = e.target.value; renderCard(); };
+    document.getElementById('fontSizeRange').oninput = (e) => { state.fontSize = +e.target.value; renderCard(); };
+    document.getElementById('toInput').oninput = (e) => { state.to = e.target.value; renderCard(); };
+    document.getElementById('destInput').oninput = (e) => { state.dest = e.target.value; renderCard(); };
+    document.getElementById('whenSelect').onchange = (e) => { state.when = e.target.value; renderCard(); };
+
+    document.getElementById('channelSelect').onchange = (e) => {
+      state.channel = e.target.value;
+      const wrap = document.getElementById('destWrap');
+      const label = document.getElementById('destLabel');
+      const input = document.getElementById('destInput');
+      if (state.channel === 'E-mail') {
+        wrap.classList.remove('hidden');
+        label.textContent = 'Адрес e-mail';
+        input.placeholder = 'friend@example.com';
+      } else {
+        wrap.classList.add('hidden');
+      }
+      renderCard();
+    };
+
+    document.querySelectorAll('#inkSwatches button').forEach(sw => {
+      sw.onclick = () => {
+        state.ink = sw.dataset.color;
+        document.querySelectorAll('#inkSwatches button').forEach(x => x.className = 'w-7 h-7 rounded-full border-2 border-white/25 cursor-pointer');
+        sw.className = 'w-7 h-7 rounded-full border-2 border-white cursor-pointer scale-110';
+        renderCard();
+      };
+    });
+
+    document.querySelectorAll('#stampChoices .chip-btn').forEach(btn => {
+      btn.onclick = () => {
+        state.stampCode = btn.dataset.code;
+        document.querySelectorAll('#stampChoices .chip-btn').forEach(x => x.classList.remove('active'));
+        btn.classList.add('active');
+        renderCard();
+      };
+    });
+
+    /**
+     * Converts the front inline SVG into an offscreen Canvas via Blob URL Image.
+     */
+    function renderFrontCanvas(W = 600, H = 400) {
+      return new Promise((resolve, reject) => {
+        const svgStr = buildLandmarkSvg(state.landmarkId, state.frontTitle, state.frame);
+        const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = W;
+          canvas.height = H;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#f5ecdc';
+          ctx.fillRect(0, 0, W, H);
+          ctx.drawImage(img, 0, 0, W, H);
+          URL.revokeObjectURL(url);
+          resolve(canvas);
+        };
+        img.onerror = (err) => {
+          URL.revokeObjectURL(url);
+          reject(err);
+        };
+        img.src = url;
+      });
+    }
+
+    /**
+     * Wraps and draws text on Canvas 2D with paragraph support and clipping guard.
+     */
+    function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxHeight) {
+      const paragraphs = (text || '').split('\n');
+      let cy = y;
+      for (const p of paragraphs) {
+        const words = p.split(/\s+/);
+        let line = '';
+        for (let i = 0; i < words.length; i++) {
+          const testLine = line ? `${line} ${words[i]}` : words[i];
+          if (ctx.measureText(testLine).width > maxWidth && line) {
+            if (cy + lineHeight > y + maxHeight) return;
+            ctx.fillText(line, x, cy);
+            line = words[i];
+            cy += lineHeight;
+          } else {
+            line = testLine;
+          }
+        }
+        if (line && cy <= y + maxHeight) {
+          ctx.fillText(line, x, cy);
+          cy += lineHeight;
+        }
+      }
+    }
+
+    /**
+     * Renders the back side of the postcard onto an offscreen canvas.
+     */
+    function renderBackCanvas(W = 600, H = 400) {
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(0, 0, W, H, 12);
+      ctx.clip();
+
+      ctx.fillStyle = '#f7f1e5';
+      ctx.fillRect(0, 0, W, H);
+
+      // Divider
+      const divX = W * 0.56;
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(60,48,36,0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(divX, 20);
+      ctx.lineTo(divX, H - 20);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Message text
+      const msgSize = Math.round(state.fontSize * (W / 440));
+      ctx.font = `${msgSize}px ${state.font}`;
+      ctx.fillStyle = state.ink;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      drawWrappedText(ctx, state.msg, 22, 24, divX - 42, msgSize * 1.32, H - 88);
+
+      // Signature (unified font + ink color)
+      ctx.strokeStyle = 'rgba(60,48,36,0.22)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(22, H - 48);
+      ctx.lineTo(divX - 22, H - 48);
+      ctx.stroke();
+      ctx.font = `${Math.round(W * 0.025)}px ${state.font}`;
+      ctx.fillStyle = state.ink;
+      ctx.fillText(`— ${state.from || 'Без подписи'}, ${state.city || 'Melilla'}`, 22, H - 36, divX - 44);
+
+      // Perforated Postage Stamp with miniature engraving illustration
+      const sw = Math.round(W * 0.105), sh = Math.round(sw * 1.22);
+      const sx = W - sw - 22, sy = 22;
+      ctx.fillStyle = '#fffdf7';
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = '#6c5a4a';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(sx, sy, sw, sh);
+      ctx.setLineDash([]);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#4a3e33';
+      ctx.font = `600 ${Math.round(sw * 0.14)}px "IBM Plex Mono", monospace`;
+      ctx.fillText('ESPAÑA', sx + sw / 2, sy + sh * 0.15);
+
+      const ix = sx + sw * 0.1, iy = sy + sh * 0.24, iw = sw * 0.8, ih = sh * 0.48;
+      if (state.stampCode === 'FARO') {
+        ctx.fillStyle = '#e8e2d2';
+        ctx.fillRect(ix, iy, iw, ih);
+        ctx.fillStyle = '#2f4858';
+        ctx.fillRect(ix, iy + ih * 0.68, iw, ih * 0.32);
+        ctx.fillStyle = '#8f6e52';
+        ctx.beginPath();
+        ctx.moveTo(ix + iw * 0.15, iy + ih * 0.72);
+        ctx.lineTo(ix + iw * 0.5, iy + ih * 0.5);
+        ctx.lineTo(ix + iw * 0.85, iy + ih * 0.72);
+        ctx.fill();
+        ctx.fillStyle = '#f7f1e5';
+        ctx.fillRect(ix + iw * 0.44, iy + ih * 0.2, iw * 0.12, ih * 0.42);
+        ctx.fillStyle = '#c86b4a';
+        ctx.fillRect(ix + iw * 0.44, iy + ih * 0.34, iw * 0.12, ih * 0.12);
+        ctx.fillStyle = '#ffe299';
+        ctx.fillRect(ix + iw * 0.45, iy + ih * 0.12, iw * 0.1, ih * 0.09);
+      } else if (state.stampCode === '1910') {
+        ctx.fillStyle = '#dfe8ec';
+        ctx.fillRect(ix, iy, iw, ih);
+        ctx.fillStyle = '#2f4858';
+        ctx.fillRect(ix, iy + ih * 0.7, iw, ih * 0.3);
+        ctx.fillStyle = '#9c7a5c';
+        ctx.fillRect(ix, iy + ih * 0.55, iw, ih * 0.2);
+        ctx.fillStyle = '#e5d0b0';
+        ctx.fillRect(ix + iw * 0.1, iy + ih * 0.34, iw * 0.8, ih * 0.28);
+        ctx.fillStyle = '#eddac0';
+        ctx.fillRect(ix + iw * 0.36, iy + ih * 0.14, iw * 0.28, ih * 0.48);
+        ctx.fillStyle = '#c86b4a';
+        ctx.fillRect(ix + iw * 0.32, iy + ih * 0.1, iw * 0.36, ih * 0.07);
+      } else {
+        ctx.fillStyle = '#efe6d2';
+        ctx.fillRect(ix, iy, iw, ih);
+        ctx.fillStyle = '#cbb38e';
+        ctx.fillRect(ix, iy + ih * 0.75, iw, ih * 0.25);
+        ctx.fillStyle = '#f5ecdc';
+        ctx.fillRect(ix + iw * 0.1, iy + ih * 0.38, iw * 0.8, ih * 0.38);
+        ctx.fillStyle = '#c86b4a';
+        ctx.fillRect(ix + iw * 0.1, iy + ih * 0.33, iw * 0.8, ih * 0.07);
+        ctx.fillStyle = '#f7f1e5';
+        ctx.fillRect(ix + iw * 0.35, iy + ih * 0.22, iw * 0.3, ih * 0.54);
+        ctx.fillStyle = '#4a677a';
+        ctx.beginPath();
+        ctx.arc(ix + iw * 0.5, iy + ih * 0.22, iw * 0.14, Math.PI, 0);
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#4a3e33';
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(ix, iy, iw, ih);
+
+      ctx.fillStyle = '#5c4e41';
+      ctx.font = `500 ${Math.round(sw * 0.12)}px "IBM Plex Mono", monospace`;
+      ctx.fillText('MELILLA', sx + sw / 2, sy + sh * 0.87);
+
+      // Circular Postmark
+      ctx.save();
+      const pr = Math.round(W * 0.068);
+      ctx.translate(sx - pr - 10, sy + sh / 2);
+      ctx.rotate(-0.17);
+      ctx.beginPath();
+      ctx.arc(0, 0, pr, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(42,34,26,0.78)';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(42,34,26,0.9)';
+      ctx.font = `600 ${Math.round(pr * 0.20)}px "IBM Plex Mono", monospace`;
+      ctx.fillText('CORREOS', 0, -pr * 0.46);
+      ctx.beginPath();
+      ctx.moveTo(-pr * 0.84, -pr * 0.22); ctx.lineTo(pr * 0.84, -pr * 0.22);
+      ctx.moveTo(-pr * 0.84, pr * 0.22); ctx.lineTo(pr * 0.84, pr * 0.22);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.font = `700 ${Math.round(pr * 0.165)}px "IBM Plex Mono", monospace`;
+      ctx.fillText(POSTMARK_DATE, 0, 0, pr * 1.56);
+      ctx.font = `600 ${Math.round(pr * 0.19)}px "IBM Plex Mono", monospace`;
+      ctx.fillText('MELILLA', 0, pr * 0.46);
+      ctx.restore();
+
+      // Address Lines (unified font + ink color)
+      const ax = divX + 20;
+      const aw = W - ax - 22;
+      const rows = [
+        `Кому: ${state.to || '...'}`,
+        `Куда: ${state.channel}${state.dest ? ' · ' + state.dest : ''}`,
+        `Когда: ${state.when}`
+      ];
+      ctx.font = `${Math.round(W * 0.025)}px ${state.font}`;
+      ctx.fillStyle = state.ink;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      rows.forEach((txt, i) => {
+        const ly = H - 100 + i * 34;
+        ctx.fillText(txt, ax, ly - 5, aw);
+        ctx.strokeStyle = 'rgba(60,48,36,0.38)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(ax, ly);
+        ctx.lineTo(ax + aw, ly);
+        ctx.stroke();
+      });
+
+      ctx.restore();
+      return canvas;
+    }
+
+    /**
+     * Loads gif.worker.js into a same-origin Blob URL to avoid CORS worker errors.
+     */
+    async function getWorkerBlobUrl() {
+      if (workerBlobUrl) return workerBlobUrl;
+      const res = await fetch('https://cdn.jsdelivr.net/npm/gif.js@0.2.0/dist/gif.worker.js');
+      const code = await res.text();
+      workerBlobUrl = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+      return workerBlobUrl;
+    }
+
+    /**
+     * Triggers download and shows fallback modal for mobile devices with Web Share API.
+     */
+    function showExportResult(blob, filename, title) {
+      if (lastExport.url) URL.revokeObjectURL(lastExport.url);
+      const url = URL.createObjectURL(blob);
+      lastExport = { url, blob, filename };
+
+      try {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      } catch {}
+
+      document.getElementById('exportModalTitle').textContent = title;
+      document.getElementById('exportPreviewImg').src = url;
+
+      const shareBtn = document.getElementById('exportShareBtn');
+      const file = new File([blob], filename, { type: blob.type });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        shareBtn.classList.remove('hidden');
+        shareBtn.onclick = async () => {
+          try { await navigator.share({ files: [file], title: 'Открытка из Мелильи' }); } catch {}
+        };
+      } else {
+        shareBtn.classList.add('hidden');
+      }
+
+      document.getElementById('exportModal').classList.remove('hidden');
+    }
+
+    /**
+     * Generates animated GIF: front -> flip -> back -> flip -> front.
+     */
+    async function handleDownloadGif() {
+      const status = document.getElementById('exportStatus');
+      const wrap = document.getElementById('gifProgressWrap');
+      const fill = document.getElementById('gifProgressFill');
+      const btn = document.getElementById('downloadGifBtn');
+      const mBtn = document.getElementById('modalGifBtn');
+
+      btn.disabled = true;
+      mBtn.disabled = true;
+      wrap.classList.remove('hidden');
+      fill.style.width = '10%';
+      status.textContent = 'Собираю кадры переворота...';
+
+      try {
+        const W = 500, H = 333, PAD = 14;
+        const front = await renderFrontCanvas(W, H);
+        const back = renderBackCanvas(W, H);
+        const workerScript = await getWorkerBlobUrl();
+
+        const gif = new GIF({
+          workers: 2,
+          quality: 10,
+          width: W + PAD * 2,
+          height: H + PAD * 2,
+          workerScript
+        });
+
+        const fc = document.createElement('canvas');
+        fc.width = W + PAD * 2;
+        fc.height = H + PAD * 2;
+        const fctx = fc.getContext('2d');
+
+        const addFlipFrame = (src, sx, delay) => {
+          fctx.fillStyle = '#0f131b';
+          fctx.fillRect(0, 0, fc.width, fc.height);
+          fctx.save();
+          fctx.translate(fc.width / 2, fc.height / 2);
+          fctx.scale(sx, 1);
+          fctx.drawImage(src, -W / 2, -H / 2);
+          fctx.restore();
+          gif.addFrame(fc, { copy: true, delay });
+        };
+
+        addFlipFrame(front, 1, 1400);
+        [0.82, 0.56, 0.28, 0.08].forEach(s => addFlipFrame(front, s, 60));
+        [0.08, 0.28, 0.56, 0.82].forEach(s => addFlipFrame(back, s, 60));
+        addFlipFrame(back, 1, 2400);
+        [0.82, 0.56, 0.28, 0.08].forEach(s => addFlipFrame(back, s, 60));
+        [0.08, 0.28, 0.56, 0.82].forEach(s => addFlipFrame(front, s, 60));
+
+        gif.on('progress', (p) => {
+          const pct = Math.max(10, Math.round(p * 100));
+          fill.style.width = `${pct}%`;
+          status.textContent = `Кодирую GIF: ${pct}%`;
+        });
+
+        gif.on('finished', (blob) => {
+          fill.style.width = '100%';
+          status.textContent = 'Готово!';
+          btn.disabled = false;
+          mBtn.disabled = false;
+          setTimeout(() => { wrap.classList.add('hidden'); status.textContent = ''; }, 1400);
+          showExportResult(blob, 'melilla-postcard.gif', 'GIF-открытка (переворот)');
+        });
+
+        gif.render();
+      } catch {
+        status.textContent = 'Не удалось собрать GIF (проверь соединение). Попробуй PNG.';
+        wrap.classList.add('hidden');
+        btn.disabled = false;
+        mBtn.disabled = false;
+      }
+    }
+
+    /**
+     * Generates stacked dual-sided PNG on a single canvas.
+     */
+    async function handleDownloadPng() {
+      const status = document.getElementById('exportStatus');
+      status.textContent = 'Готовлю PNG...';
+      try {
+        const W = 680, H = 453, GAP = 22, PAD = 22;
+        const front = await renderFrontCanvas(W, H);
+        const back = renderBackCanvas(W, H);
+        const out = document.createElement('canvas');
+        out.width = W + PAD * 2;
+        out.height = H * 2 + GAP + PAD * 2;
+        const ctx = out.getContext('2d');
+        ctx.fillStyle = '#0f131b';
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.drawImage(front, PAD, PAD);
+        ctx.drawImage(back, PAD, PAD + H + GAP);
+
+        out.toBlob((blob) => {
+          status.textContent = '';
+          showExportResult(blob, 'melilla-postcard.png', 'PNG-открытка (2 стороны)');
+        }, 'image/png');
+      } catch {
+        status.textContent = 'Ошибка при создании PNG.';
+      }
+    }
+
+    document.getElementById('downloadGifBtn').onclick = handleDownloadGif;
+    document.getElementById('modalGifBtn').onclick = handleDownloadGif;
+    document.getElementById('downloadPngBtn').onclick = handleDownloadPng;
+
+    document.getElementById('exportModalSaveBtn').onclick = () => {
+      if (!lastExport.url) return;
+      const a = document.createElement('a');
+      a.href = lastExport.url;
+      a.download = lastExport.filename;
+      a.click();
+    };
+    document.getElementById('exportModalCloseBtn').onclick = () => {
+      document.getElementById('exportModal').classList.add('hidden');
+    };
+
+    // Animated CORREOS mailbox drop modal + Cloudflare Worker E-mail dispatch
+    document.getElementById('sendBtn').onclick = async () => {
+      const overlay = document.getElementById('mailboxOverlay');
+      const flying = overlay.querySelector('.flying-card');
+      const summary = document.getElementById('sendSummary');
+      const stampConfirm = document.getElementById('stampConfirm');
+      const sendBtn = document.getElementById('sendBtn');
+
+      if (state.channel === 'E-mail' && !state.dest.trim()) {
+        document.getElementById('exportStatus').textContent = 'Укажи адрес e-mail получателя.';
+        document.getElementById('destInput').focus();
+        return;
+      }
+
+      document.getElementById('exportStatus').textContent = '';
+      flying.textContent = (state.frontTitle || 'MELILLA').toUpperCase();
+      flying.style.animation = 'none';
+      void flying.offsetWidth;
+      flying.style.animation = 'dropCard 1.35s cubic-bezier(0.45, 0, 0.2, 1) forwards';
+
+      stampConfirm.textContent = `ПРИНЯТО · MELILLA · ${POSTMARK_DATE}`;
+      summary.textContent =
+        `Открытка для «${state.to || 'получателя'}» (${state.channel}${state.dest ? ' · ' + state.dest : ''}) опущена в ящик. Доставка: ${state.when}.`;
+      overlay.classList.remove('hidden');
+
+      if (state.channel === 'E-mail') {
+        sendBtn.disabled = true;
+        try {
+          const res = await fetch(WORKER_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              channel: 'email',
+              to: state.dest.trim(),
+              recipientName: state.to || 'получателю',
+              from: state.from || 'Путешественник',
+              city: state.city || 'Melilla',
+              frontTitle: state.frontTitle || 'MELILLA',
+              landmarkId: state.landmarkId,
+              message: state.msg,
+              when: state.when,
+              postmarkDate: POSTMARK_DATE
+            })
+          });
+          if (!res.ok) {
+            const errText = await res.text().catch(() => '');
+            summary.textContent =
+              `Открытка оформлена, но сервер вернул ошибку (${res.status}). ${errText ? 'Детали: ' + errText : 'Проверь код воркера melilla-post.'}`;
+          } else {
+            summary.textContent =
+              `Открытка для «${state.to || 'получателя'}» отправлена на ${state.dest.trim()}. Доставка: ${state.when}.`;
+          }
+        } catch {
+          summary.textContent =
+            'Не удалось связаться с сервером отправки. Проверь, что воркер melilla-post доступен и разрешает CORS.';
+        } finally {
+          sendBtn.disabled = false;
+        }
+      }
+    };
+    document.getElementById('closeModalBtn').onclick = () => {
+      document.getElementById('mailboxOverlay').classList.add('hidden');
+    };
+
+    renderCard();
+  </script>
+</body>
+</html>
